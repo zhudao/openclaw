@@ -7,7 +7,7 @@ export const SCHEMA_READER_FLOOR_SQL_FILES = {
 
 export const SCHEMA_READER_FLOOR_VERSION_FILE = "src/state/openclaw-schema-versions.ts";
 
-/** Classifier, floor publishers and check sources: any edit counts as a possible floor raise. */
+/** Classifier, floor publishers and check sources: unverified edits count as a possible raise. */
 export const SCHEMA_READER_FLOOR_GUARD_FILES = [
   "src/infra/sqlite-additive-column.ts",
   "src/infra/sqlite-schema-catalog.ts",
@@ -19,6 +19,15 @@ export const SCHEMA_READER_FLOOR_GUARD_FILES = [
   "src/infra/sqlite-schema-sql.ts",
   "src/infra/database-engine/schema-floor.ts",
   "src/infra/database-engine/adapters.ts",
+  "src/infra/database-engine/port.worker.ts",
+  "src/infra/database-engine/port-descriptor.ts",
+  "src/infra/database-engine/agent-port-descriptor.ts",
+  "src/infra/state-migrations.agent-database-plan.ts",
+  "src/state/state-upgrade-databases.ts",
+  "src/state/openclaw-agent-schema-history.ts",
+  "src/state/openclaw-agent-db-metadata.ts",
+  "src/state/openclaw-agent-db-engine.ts",
+  "src/state/openclaw-state-db-engine.ts",
   "src/state/openclaw-agent-db-metadata-write.ts",
   "src/state/openclaw-agent-db-schema-helpers.ts",
   "src/state/openclaw-agent-db-schema.ts",
@@ -27,6 +36,9 @@ export const SCHEMA_READER_FLOOR_GUARD_FILES = [
   "scripts/lib/schema-reader-floor.mts",
   "scripts/lib/schema-reader-floor-files.mjs",
   "scripts/lib/sqlite-schema-catalog.mts",
+  "scripts/lib/typecheck-inert.mts",
+  "scripts/lib/native-typescript.mts",
+  "scripts/lib/ts-guard-utils.mts",
 ];
 
 /** Modules whose exported compatibility objects decide what the classifier tolerates. */
@@ -50,7 +62,7 @@ export const SCHEMA_READER_FLOOR_ENGINE_FILES = {
 
 /** Modules the engines' step floors come from. */
 export const SCHEMA_READER_FLOOR_STEP_FILES = {
-  agent: ["src/state/openclaw-agent-member-access-schema.ts"],
+  agent: ["src/state/openclaw-schema-versions.ts"],
   state: [],
 };
 
