@@ -447,16 +447,17 @@ export async function loadSessionUsageOverviewFromCache(params: {
 
 /**
  * The unfiltered overview of one agent summed in SQL, or why its sessions need per-session
- * rows: private stores, retained transcript files, pending refreshes, and the other
- * refusals of `readUsageOverviewSqlInDatabase`.
+ * rows: private stores, retained transcript files, and the other refusals of
+ * `readUsageOverviewSqlInDatabase`. Pending and stale sessions refresh in the background;
+ * their stored rows already count.
  */
 export async function loadUsageOverviewSqlFromCache(params: {
   config?: OpenClawConfig;
   agentId: string;
   startMs: number;
   endMs: number;
-  includeUntimestamped?: boolean;
   dayBucket?: UsageDailyBucket;
+  grouping: "instance" | "family";
   page: UsageOverviewSqlPageOrder;
 }): Promise<Extract<UsageCostWorkerResult, { kind: "overview-sql" }>> {
   const prepared = prepareUsageCostWorker(params);
@@ -471,12 +472,23 @@ export async function loadUsageOverviewSqlFromCache(params: {
     ),
     startMs: params.startMs,
     endMs: params.endMs,
-    includeUntimestamped: params.includeUntimestamped,
     dayBucket: resolveUsageCostWorkerDayBucket(params.dayBucket),
+    grouping: params.grouping,
     page: params.page,
   });
   if (result.kind !== "overview-sql") {
     throw new Error("Usage worker returned an invalid overview");
+  }
+  if ("report" in result && result.staleSessionFiles.length > 0) {
+    requestCostUsageCacheRefresh({
+      config: params.config,
+      agentId: params.agentId,
+      storePath: prepared.location.storePath,
+      databasePath: prepared.location.databasePath,
+      env: prepared.location.env,
+      sessionFiles: result.staleSessionFiles,
+      rebuildRows: [],
+    });
   }
   return result;
 }

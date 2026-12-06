@@ -207,10 +207,11 @@ export const usageHandlers: GatewayRequestHandlers = {
     const groupingMode: UsageGroupingMode =
       p.groupBy === "family" || p.includeHistorical === true ? "family" : "instance";
     // The overview of everything the operator may see sums its population in SQL and reads
-    // rows only for the table page and the selected sessions; filters keep per-session rows.
+    // rows only for the table page and the selected sessions; filters and the whole history
+    // (with its untimestamped usage) keep per-session rows.
     const sqlOverview: UsageOverviewSqlPageOrder | undefined =
       p.projection === "overview" &&
-      groupingMode === "instance" &&
+      !includeUntimestamped &&
       !specificKey &&
       !creatorKey &&
       !visibilityFilter &&
@@ -257,8 +258,8 @@ export const usageHandlers: GatewayRequestHandlers = {
                       agentId: effectiveAgentId,
                       startMs,
                       endMs,
-                      includeUntimestamped,
                       dayBucket,
+                      grouping: groupingMode,
                       page: sqlOverview,
                     }),
                   () => undefined,
@@ -285,11 +286,19 @@ export const usageHandlers: GatewayRequestHandlers = {
                             agentId: agent.agentId,
                             sessionId: row.sessionId,
                             mtime: row.mtimeMs,
+                            key: row.sessionKey,
                           })),
                         ),
                         keys: new Set(
                           summedAgents.flatMap((agent) =>
                             agent.report.page.map((row) => row.sessionKey),
+                          ),
+                        ),
+                        historyElsewhere: new Set(
+                          summedAgents.flatMap((agent) =>
+                            agent.report.pageHistoryElsewhere.map(
+                              (row) => `${row.sessionKey}\0${row.sessionId}`,
+                            ),
                           ),
                         ),
                       },
@@ -355,20 +364,26 @@ export const usageHandlers: GatewayRequestHandlers = {
               }
             }
           }
+          // Pending and stale sessions refresh in the background; stale rows already count.
           const cacheStatus: UsageCacheStatus | undefined = summed
             ? {
-                status: "fresh",
-                cachedFiles: summed.cachedFiles,
-                pendingFiles: 0,
-                staleFiles: 0,
+                status: summed.pending + summed.stale > 0 ? "refreshing" : "fresh",
+                cachedFiles: summed.cachedFiles - summed.pending,
+                pendingFiles: summed.pending + summed.stale,
+                staleFiles: summed.stale,
                 ...(summed.refreshedAt > 0 ? { refreshedAt: summed.refreshedAt } : {}),
               }
             : loadedSummaries.cacheStatus;
           // Unsummarized instances (refresh or upgrade backfill) make every total a lower bound.
-          const summarizing: SessionsUsageResult["partial"] = overviewSummaries?.summarizing
+          const unsummarized = summed
+            ? { count: summed.pending, of: summed.population }
+            : overviewSummaries?.summarizing
+              ? { count: overviewSummaries.summarizing, of: overviewSummaries.instances }
+              : undefined;
+          const summarizing: SessionsUsageResult["partial"] = unsummarized?.count
             ? {
                 reason: "summarizing",
-                message: `Usage is still being summarized for ${overviewSummaries.summarizing} of ${overviewSummaries.instances} sessions; totals are incomplete and update automatically.`,
+                message: `Usage is still being summarized for ${unsummarized.count} of ${unsummarized.of} sessions; totals are incomplete and update automatically.`,
               }
             : undefined;
 
