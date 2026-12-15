@@ -127,6 +127,10 @@ type TurnAdoptionAdmission = "exclusive" | "cancel-only";
 
 export type TurnAdoptionLifecycle = {
   admission?: TurnAdoptionAdmission;
+  queuedMessage?: {
+    original: string;
+    read: (signal: AbortSignal) => Promise<string | undefined>;
+  };
   originatingLeafEntryId?: string | null;
   onAdopted: () => void | Promise<void>;
   onDeferred?: () => boolean | void;
@@ -163,6 +167,10 @@ export type GetReplyOptions = {
     key: string;
     limit: number;
     rowCount: number;
+    replyTarget?: {
+      entry: HistoryEntry;
+      readNewerCaption: () => { body: string; historyWithoutCaption: string } | undefined;
+    };
     retainQueuedRows?: (
       pending: () => readonly HistoryEntry[],
       until: AbortSignal,
