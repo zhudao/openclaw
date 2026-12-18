@@ -218,6 +218,7 @@ describe("personal navigation rail", () => {
       openSessionKey: null,
       openSession: vi.fn(),
       closeSession: vi.fn(),
+      openHomePage: vi.fn(),
     });
     await waitForSolid(() => expect(pressed()).toBe("true"));
     homeOpen = false;
@@ -1006,6 +1007,45 @@ describe("personal navigation rail", () => {
       expect(sessions.patch).not.toHaveBeenCalled();
     },
   );
+
+  it("rejects nesting in either direction for visible cron rows", async () => {
+    const { sidebar, gateway, sessions, result, dom } = await fixture({ sessionsShowCron: true });
+    gateway.publish({
+      hello: gatewayHelloForMethods(["sessions.list", "sessions.patch"], ["operator.admin"]),
+    });
+    const cron = "agent:main:cron:daily",
+      first = "agent:main:dashboard:first",
+      second = "agent:main:dashboard:second";
+    sessions.publishList({
+      agentId: "main",
+      result: {
+        ...result,
+        sessions: [first, second, cron].map((key) =>
+          Object.assign({}, result.sessions[1]!, {
+            key,
+            sessionId: key,
+            sharingRole: "owner" as const,
+          }),
+        ),
+      },
+    });
+    await sidebar.updateComplete;
+    const row = (key: string) => dom.query(`.sidebar-recent-session[data-session-key="${key}"]`)!;
+    const over = (from: string, to: string) => {
+      const transfer = createDataTransferStub();
+      drag(row(from), "dragstart", transfer);
+      const allowed = drag(row(to), "dragover", transfer).defaultPrevented;
+      if (!allowed) {
+        drag(row(to), "drop", transfer);
+      }
+      drag(row(from), "dragend", transfer);
+      return allowed;
+    };
+    expect(over(first, second)).toBe(true);
+    expect(over(first, cron)).toBe(false);
+    expect(over(cron, first)).toBe(false);
+    expect(sessions.patch).not.toHaveBeenCalled();
+  });
 
   it("reorders a descriptor-only personal pin without requiring a loaded roster row", async () => {
     const { sidebar, gateway, sessions, result, key, pending, read, dom } =
